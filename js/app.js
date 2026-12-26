@@ -6,6 +6,7 @@
   let dashboardRange = "month";
   let inventoryTab = "AVAILABLE";
   let inventorySearch = "";
+  let inventorySort = "newest";
   let salesSubTab = "sales";
   let assemblySubTab = "build";
   let calcSubTab = "calc";
@@ -337,6 +338,180 @@
     });
   }
 
+  function daysInStock(dateStr) {
+    if (!dateStr) return 0;
+    const d = new Date(dateStr + (dateStr.length === 10 ? "T00:00:00" : ""));
+    if (Number.isNaN(d.getTime())) return 0;
+    return Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000));
+  }
+
+  function openEditModal(itemId) {
+    const item = Store.getState().inventory.find((i) => i.id === itemId);
+    if (!item) return;
+    let pendingImage = item.image || "";
+
+    openModal(`
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">✏️ แก้ไขข้อมูลสินค้า</h3>
+          <p class="card-desc">รหัส ${esc(item.id)}</p>
+        </div>
+        <button class="btn btn-sm" id="closeModalBtn" type="button">ปิด</button>
+      </div>
+      <form id="editItemForm" class="form-grid">
+        <div class="field field-full">
+          <label>รูปภาพสินค้า</label>
+          <div class="img-upload-box">
+            <div class="img-preview" id="editImgPreview">${pendingImage ? `<img src="${pendingImage}" alt="preview" />` : "📷"}</div>
+            <div>
+              <label class="btn btn-sm btn-primary" style="cursor:pointer;">
+                เปลี่ยนรูปภาพ
+                <input type="file" id="editImgInput" accept="image/*" style="display:none;" />
+              </label>
+              <button type="button" class="btn btn-sm" id="editImgClear" style="margin-left:6px;">ลบรูป</button>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label>ประเภทสินค้า *</label>
+          <select name="category" required>
+            <option value="PC" ${item.category === "PC" ? "selected" : ""}>🖥️ คอมพิวเตอร์ (PC)</option>
+            <option value="LAPTOP" ${item.category === "LAPTOP" ? "selected" : ""}>💻 โน้ตบุ๊ก (Laptop)</option>
+            <option value="COMPONENT" ${item.category === "COMPONENT" ? "selected" : ""}>🧩 อะไหล่ (Component)</option>
+            <option value="ACCESSORY" ${item.category === "ACCESSORY" ? "selected" : ""}>⌨️ อุปกรณ์เสริม</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>ชื่อสินค้า / รุ่น *</label>
+          <input name="name" required value="${esc(item.name)}" />
+        </div>
+        <div class="field">
+          <label>ราคาซื้อ (บาท) *</label>
+          <input name="purchaseCost" type="number" step="0.01" min="0" required value="${item.purchaseCost}" />
+        </div>
+        <div class="field">
+          <label>ค่าขนส่ง / เพิ่มตอนซื้อ (บาท)</label>
+          <input name="allocatedExtraCost" type="number" step="0.01" min="0" value="${item.allocatedExtraCost || 0}" />
+        </div>
+        <div class="field">
+          <label>ราคาตั้งขาย (บาท)</label>
+          <input name="expectedSellPrice" type="number" step="0.01" min="0" value="${item.expectedSellPrice || 0}" />
+        </div>
+        <div class="field">
+          <label>วันที่รับซื้อ</label>
+          <input name="purchaseDate" type="date" value="${esc(item.purchaseDate || Store.todayYMD())}" />
+        </div>
+        <div class="field">
+          <label>แหล่งที่ซื้อ / ผู้ขาย</label>
+          <input name="supplier" value="${esc(item.supplier || "")}" />
+        </div>
+        <div class="field">
+          <label>สภาพสินค้า</label>
+          <input name="condition" value="${esc(item.condition || "")}" />
+        </div>
+        <div class="field">
+          <label>การรับประกัน</label>
+          <input name="warranty" value="${esc(item.warranty || "")}" placeholder="เช่น ประกันร้าน 30 วัน" />
+        </div>
+        <div class="field">
+          <label>Serial Number</label>
+          <input name="serial" value="${esc(item.serial || "")}" />
+        </div>
+        <div class="field field-full">
+          <label>สเปกโดยละเอียด</label>
+          <input name="specs" value="${esc(item.specs || "")}" />
+        </div>
+        <div class="field-full" style="display:flex; justify-content:space-between; align-items:center;">
+          ${
+            item.status !== "SOLD"
+              ? `<button type="button" class="btn btn-sm btn-danger" id="editDeleteBtn">🗑️ ลบสินค้านี้ออก</button>`
+              : `<span></span>`
+          }
+          <div class="btn-group">
+            <button type="button" class="btn" id="cancelModalBtn">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary">บันทึกการแก้ไข</button>
+          </div>
+        </div>
+      </form>
+    `);
+
+    document.getElementById("closeModalBtn")?.addEventListener("click", closeModal);
+    document.getElementById("cancelModalBtn")?.addEventListener("click", closeModal);
+    document.getElementById("editImgInput")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        pendingImage = await compressImage(file);
+        document.getElementById("editImgPreview").innerHTML = `<img src="${pendingImage}" alt="preview" />`;
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    });
+    document.getElementById("editImgClear")?.addEventListener("click", () => {
+      pendingImage = "";
+      document.getElementById("editImgPreview").innerHTML = "📷";
+    });
+    document.getElementById("editDeleteBtn")?.addEventListener("click", () => {
+      if (!confirm(`ยืนยันลบ "${item.name}" ออกจากคลังถาวร?`)) return;
+      try {
+        Store.deleteItem(item.id);
+        closeModal();
+        toast("ลบสินค้าเรียบร้อยแล้ว");
+        render();
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    });
+    document.getElementById("editItemForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        Store.updateItem(item.id, {
+          category: fd.get("category"),
+          name: fd.get("name"),
+          purchaseCost: fd.get("purchaseCost"),
+          allocatedExtraCost: fd.get("allocatedExtraCost"),
+          expectedSellPrice: fd.get("expectedSellPrice"),
+          purchaseDate: fd.get("purchaseDate"),
+          supplier: fd.get("supplier"),
+          condition: fd.get("condition"),
+          warranty: fd.get("warranty"),
+          serial: fd.get("serial"),
+          specs: fd.get("specs"),
+          image: pendingImage,
+        });
+        closeModal();
+        toast("บันทึกการแก้ไขเรียบร้อยแล้ว!");
+        render();
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    });
+  }
+
+  function copySellPost(itemId) {
+    const item = Store.getState().inventory.find((i) => i.id === itemId);
+    if (!item) return;
+    const shop = Store.getState().settings.shopName || "PC TRADE MANAGER";
+    const lines = [
+      `🔥 ${item.name}`,
+      item.specs ? `📌 สเปก: ${item.specs}` : "",
+      item.condition ? `✨ สภาพ: ${item.condition}` : "",
+      item.warranty ? `🛡️ ประกัน: ${item.warranty}` : "",
+      item.expectedSellPrice > 0 ? `💰 ราคา: ${fmt(item.expectedSellPrice)}` : "",
+      `📩 สนใจทักแชทสอบถามได้เลยครับ (${shop})`,
+    ].filter(Boolean);
+    const text = lines.join("\n");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(
+        () => toast("คัดลอกข้อความโพสต์ขายแล้ว! วางใน Facebook/Line ได้เลย"),
+        () => prompt("คัดลอกข้อความด้านล่าง:", text)
+      );
+    } else {
+      prompt("คัดลอกข้อความด้านล่าง:", text);
+    }
+  }
+
   function openDetailModal(itemId) {
     const state = Store.getState();
     const item = state.inventory.find((i) => i.id === itemId);
@@ -387,7 +562,7 @@
       </div>
 
       <div style="font-size:12px; font-weight:700; margin-bottom:6px;">ประวัติรายการ (${movs.length})</div>
-      <div class="table-wrap">
+      <div class="table-wrap" style="margin-bottom:14px;">
         <table>
           <thead><tr><th>รายการ</th><th>รายละเอียด</th><th class="num">มูลค่า</th></tr></thead>
           <tbody>
@@ -399,9 +574,29 @@
           </tbody>
         </table>
       </div>
+      <div style="display:flex; justify-content:space-between; gap:8px;">
+        <button type="button" class="btn btn-sm" id="detailEditBtn">✏️ แก้ไขข้อมูลสินค้า</button>
+        ${
+          item.status !== "SOLD"
+            ? `<button type="button" class="btn btn-sm btn-danger" id="detailDeleteBtn">🗑️ ลบสินค้านี้ออก</button>`
+            : ""
+        }
+      </div>
     `);
 
     document.getElementById("closeModalBtn")?.addEventListener("click", closeModal);
+    document.getElementById("detailEditBtn")?.addEventListener("click", () => openEditModal(item.id));
+    document.getElementById("detailDeleteBtn")?.addEventListener("click", () => {
+      if (!confirm(`ยืนยันลบ "${item.name}" ออกจากคลัง?`)) return;
+      try {
+        Store.deleteItem(item.id);
+        closeModal();
+        toast("ลบสินค้าเรียบร้อยแล้ว");
+        render();
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    });
     document.getElementById("detailPhotoInput")?.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -428,6 +623,8 @@
     const total = Store.itemTotalCost(item);
     const meta = CATEGORY_META[item.category] || { label: item.category, icon: "📦" };
     const [stLbl, stCls] = STATUS_LABELS[item.status] || [item.status, "badge-muted"];
+    const age = item.status === "AVAILABLE" ? daysInStock(item.purchaseDate) : 0;
+    const isAging = age >= 30;
 
     return `
       <div class="product-card">
@@ -437,7 +634,7 @@
               ? `<img src="${item.image}" alt="${esc(item.name)}" />`
               : `<div class="no-img"><span>${meta.icon}</span><span>กดเพื่อเพิ่มรูป</span></div>`
           }
-          <span class="badge ${stCls} thumb-badge">${stLbl}</span>
+          <span class="badge ${stCls} thumb-badge">${stLbl}${isAging ? ` • ค้าง ${age} วัน` : ""}</span>
           <label class="thumb-photo-btn" onclick="event.stopPropagation()">
             📷 ${item.image ? "เปลี่ยนรูป" : "เพิ่มรูป"}
             <input type="file" accept="image/*" data-cardphoto="${item.id}" style="display:none;" />
@@ -460,15 +657,21 @@
         <div class="product-actions">
           ${
             item.status === "AVAILABLE"
-              ? `<button class="btn btn-sm btn-success" data-quicksell="${item.id}">💰 ขาย</button>`
+              ? `<button class="btn btn-sm btn-success" data-quicksell="${item.id}">💰 ขาย</button>
+                 <button class="btn btn-sm" data-copypost="${item.id}" title="คัดลอกข้อความไปโพสต์ขาย">📋 โพสต์</button>`
               : ""
           }
           ${
             item.status === "AVAILABLE" || item.status === "REPAIR"
-              ? `<button class="btn btn-sm" data-quickrepair="${item.id}">🛠️ ซ่อม/อัปเกรด</button>`
+              ? `<button class="btn btn-sm" data-quickrepair="${item.id}">🛠️ ซ่อม</button>`
               : ""
           }
-          <button class="btn btn-sm" data-detail="${item.id}">รายละเอียด</button>
+          <button class="btn btn-sm" data-quickedit="${item.id}">✏️ แก้ไข</button>
+          ${
+            item.status !== "SOLD"
+              ? `<button class="btn btn-sm btn-danger" data-quickdelete="${item.id}" title="ลบรายการนี้">🗑️</button>`
+              : ""
+          }
         </div>
       </div>
     `;
@@ -477,6 +680,26 @@
   function bindProductCardEvents() {
     document.querySelectorAll("[data-detail]").forEach((el) => {
       el.addEventListener("click", () => openDetailModal(el.dataset.detail));
+    });
+    document.querySelectorAll("[data-quickedit]").forEach((el) => {
+      el.addEventListener("click", () => openEditModal(el.dataset.quickedit));
+    });
+    document.querySelectorAll("[data-copypost]").forEach((el) => {
+      el.addEventListener("click", () => copySellPost(el.dataset.copypost));
+    });
+    document.querySelectorAll("[data-quickdelete]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const item = Store.getState().inventory.find((i) => i.id === el.dataset.quickdelete);
+        if (!item) return;
+        if (!confirm(`ยืนยันลบ "${item.name}" ออกจากคลัง?`)) return;
+        try {
+          Store.deleteItem(item.id);
+          toast("ลบสินค้าเรียบร้อยแล้ว");
+          render();
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      });
     });
     document.querySelectorAll("[data-quickrepair]").forEach((el) => {
       el.addEventListener("click", () => openRepairModal(el.dataset.quickrepair));
@@ -691,6 +914,14 @@
       return true;
     });
 
+    filtered.sort((a, b) => {
+      if (inventorySort === "cost_asc") return Store.itemTotalCost(a) - Store.itemTotalCost(b);
+      if (inventorySort === "cost_desc") return Store.itemTotalCost(b) - Store.itemTotalCost(a);
+      if (inventorySort === "sell_desc") return (b.expectedSellPrice || 0) - (a.expectedSellPrice || 0);
+      if (inventorySort === "oldest") return (a.purchaseDate || "").localeCompare(b.purchaseDate || "");
+      return (b.createdAt || "").localeCompare(a.createdAt || "");
+    });
+
     return `
       <div class="page-header">
         <div>
@@ -716,8 +947,19 @@
               )
               .join("")}
           </div>
-          <div class="field" style="min-width:230px;">
-            <input id="invSearchInput" type="search" placeholder="ค้นหาชื่อสินค้า, สเปก..." value="${esc(inventorySearch)}" />
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <div class="field" style="min-width:200px;">
+              <input id="invSearchInput" type="search" placeholder="ค้นหาชื่อสินค้า, สเปก..." value="${esc(inventorySearch)}" />
+            </div>
+            <div class="field" style="min-width:160px;">
+              <select id="invSortSelect">
+                <option value="newest" ${inventorySort === "newest" ? "selected" : ""}>เรียง: ใหม่ล่าสุด</option>
+                <option value="oldest" ${inventorySort === "oldest" ? "selected" : ""}>เรียง: ค้างสต็อกนานสุด</option>
+                <option value="cost_desc" ${inventorySort === "cost_desc" ? "selected" : ""}>เรียง: ต้นทุนสูง→ต่ำ</option>
+                <option value="cost_asc" ${inventorySort === "cost_asc" ? "selected" : ""}>เรียง: ต้นทุนต่ำ→สูง</option>
+                <option value="sell_desc" ${inventorySort === "sell_desc" ? "selected" : ""}>เรียง: ราคาขายสูง→ต่ำ</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -750,6 +992,10 @@
         }
       });
     }
+    document.getElementById("invSortSelect")?.addEventListener("change", (e) => {
+      inventorySort = e.target.value;
+      render();
+    });
     bindProductCardEvents();
   }
 
@@ -903,11 +1149,11 @@
             state.expenses.length === 0
               ? `<div class="empty-state">ยังไม่มีบันทึกค่าใช้จ่าย</div>`
               : `<div class="table-wrap"><table>
-                  <thead><tr><th>วันที่</th><th>หมวดหมู่</th><th>รายละเอียด</th><th class="num">จำนวนเงิน</th></tr></thead>
+                  <thead><tr><th>วันที่</th><th>หมวดหมู่</th><th>รายละเอียด</th><th class="num">จำนวนเงิน</th><th>ลบ</th></tr></thead>
                   <tbody>
                     ${state.expenses
                       .map(
-                        (e) => `<tr><td>${esc(e.date)}</td><td><span class="badge badge-muted">${esc(e.category)}</span></td><td>${esc(e.description)}</td><td class="num"><strong>${fmt(e.amount)}</strong></td></tr>`
+                        (e) => `<tr><td>${esc(e.date)}</td><td><span class="badge badge-muted">${esc(e.category)}</span></td><td>${esc(e.description)}</td><td class="num"><strong>${fmt(e.amount)}</strong></td><td><button class="btn btn-sm btn-danger" data-delexp="${e.id}">ลบ</button></td></tr>`
                       )
                       .join("")}
                   </tbody>
@@ -999,6 +1245,14 @@
         });
         toast("บันทึกค่าใช้จ่ายแล้ว");
         render();
+      });
+      document.querySelectorAll("[data-delexp]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!confirm("ยืนยันลบรายการค่าใช้จ่ายนี้?")) return;
+          Store.deleteExpense(btn.dataset.delexp);
+          toast("ลบค่าใช้จ่ายเรียบร้อยแล้ว");
+          render();
+        });
       });
     }
   }
