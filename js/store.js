@@ -59,6 +59,15 @@ window.Store = (() => {
 
   function save() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (window.Cloud && typeof window.Cloud.schedulePush === "function") {
+      window.Cloud.schedulePush(state);
+    }
+  }
+
+  function replaceStateFromCloud(remoteState) {
+    state = { ...createEmptyState(), ...remoteState };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return state;
   }
 
   function getState() {
@@ -676,6 +685,7 @@ window.Store = (() => {
 
   return {
     getState,
+    replaceStateFromCloud,
     todayYMD,
     itemTotalCost,
     recordPurchase,
