@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PC TRADE MANAGER — ระบบบริหารร้านซื้อ-ขายคอมพิวเตอร์และอะไหล่</title>
+  <title>PC TRADE MANAGER — ระบบบริหารร้านซื้อ-ขายคอมพิวเตอร์</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -13,41 +13,28 @@
   <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
   <div class="app-layout">
-    <!-- Sidebar -->
+    <!-- Simplified 5-tab Sidebar -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-brand">
         <div class="brand-icon">PC</div>
         <div>
           <div class="brand-title" id="sidebarShopName">PC TRADE MANAGER</div>
-          <div class="brand-sub">THB • Asia/Bangkok</div>
+          <div class="brand-sub">ระบบร้านคอมพิวเตอร์ (THB)</div>
         </div>
       </div>
 
       <nav class="sidebar-nav" id="sidebarNav">
-        <div class="nav-section">ภาพรวม</div>
-        <button class="nav-btn active" data-view="dashboard">📊 แดชบอร์ดภาพรวม</button>
-
-        <div class="nav-section">สต็อกและการผลิต</div>
-        <button class="nav-btn" data-view="inventory">📦 คลังสินค้าทั้งหมด</button>
-        <button class="nav-btn" data-view="purchases">🛒 รับซื้อสินค้าเข้าคลัง</button>
-        <button class="nav-btn" data-view="assembly">🔧 ประกอบ / แยกชิ้นส่วน PC</button>
-        <button class="nav-btn" data-view="repairs">🛠️ ซ่อมและอัปเกรดสินค้า</button>
-
-        <div class="nav-section">การขายและการเงิน</div>
-        <button class="nav-btn" data-view="sales">💰 การขายและคำนวณกำไร</button>
-        <button class="nav-btn" data-view="expenses">🧾 ค่าใช้จ่ายดำเนินงาน</button>
-        <button class="nav-btn" data-view="movements">📜 ประวัติเคลื่อนไหวสต็อก</button>
-
-        <div class="nav-section">วิเคราะห์ตลาด</div>
-        <button class="nav-btn" data-view="calculator">🧮 คำนวณราคาซื้อสูงสุด</button>
-        <button class="nav-btn" data-view="market">📈 บันทึกราคาตลาดมือสอง</button>
-
-        <div class="nav-section">ระบบ</div>
+        <button class="nav-btn active" data-view="dashboard">🏠 หน้าหลัก (ภาพรวม)</button>
+        <button class="nav-btn" data-view="inventory">📦 คลังสินค้า &amp; รับซื้อ</button>
+        <button class="nav-btn" data-view="sales">💰 การขาย &amp; ค่าใช้จ่าย</button>
+        <button class="nav-btn" data-view="assembly">🔧 ประกอบ / แยกชิ้นส่วน</button>
+        <button class="nav-btn" data-view="calculator">🧮 คำนวณราคาซื้อ &amp; ตลาด</button>
+        <div class="nav-section" style="margin-top: 12px;">อื่นๆ</div>
         <button class="nav-btn" data-view="settings">⚙️ สำรองข้อมูล &amp; ตั้งค่า</button>
       </nav>
 
       <div class="sidebar-footer">
-        เก็บข้อมูลอัตโนมัติในเบราว์เซอร์ (LocalStorage) — แนะนำให้กดสำรองไฟล์ JSON เป็นระยะ
+        ข้อมูลเก็บในเบราว์เซอร์ของคุณอัตโนมัติ กดสำรองไฟล์ JSON ได้ที่เมนูตั้งค่า
       </div>
     </aside>
 
@@ -56,10 +43,10 @@
       <header class="topbar">
         <div class="topbar-left">
           <button class="btn btn-sm menu-toggle" id="menuToggle" type="button">☰ เมนู</button>
-          <strong id="topbarTitle">แดชบอร์ดภาพรวม</strong>
+          <strong id="topbarTitle">หน้าหลัก (ภาพรวม)</strong>
         </div>
         <div class="topbar-right">
-          <button class="btn btn-sm btn-primary" id="quickPurchaseBtn" type="button">+ รับซื้อสินค้า</button>
+          <button class="btn btn-sm btn-primary" id="quickPurchaseBtn" type="button">+ เพิ่ม/รับซื้อสินค้า</button>
           <button class="btn btn-sm" id="themeToggle" type="button" title="สลับโหมดมืด/สว่าง">🌙</button>
         </div>
       </header>
