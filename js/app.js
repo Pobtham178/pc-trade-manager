@@ -1541,6 +1541,122 @@
     }
   }
 
+  function openCloudModal() {
+    const user = window.Cloud?.getUser();
+    if (user) {
+      openModal(`
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">☁️ ซิงก์ข้อมูลคลาวด์ (เปิดใช้งานอยู่)</h3>
+            <p class="card-desc">บัญชี: <strong>${esc(user.email)}</strong></p>
+          </div>
+          <button class="btn btn-sm" id="closeModalBtn" type="button">ปิด</button>
+        </div>
+        <p style="font-size:13px; color:var(--text-muted); margin-top:0;">
+          ข้อมูลสินค้า รูปภาพ ยอดขาย และค่าใช้จ่ายของคุณจะซิงก์ระหว่างมือถือและคอมพิวเตอร์อัตโนมัติเมื่อล็อกอินด้วยอีเมลเดียวกัน
+        </p>
+        <div class="btn-group" style="justify-content:flex-end; margin-top:16px;">
+          <button type="button" class="btn" id="cloudManualPullBtn">🔄 ดึงข้อมูลล่าสุดตอนนี้</button>
+          <button type="button" class="btn btn-danger" id="cloudSignOutBtn">ออกจากระบบ</button>
+        </div>
+      `);
+      document.getElementById("closeModalBtn")?.addEventListener("click", closeModal);
+      document.getElementById("cloudManualPullBtn")?.addEventListener("click", async () => {
+        await window.Cloud.pullFromCloud();
+        toast("ซิงก์ข้อมูลล่าสุดแล้ว");
+        closeModal();
+      });
+      document.getElementById("cloudSignOutBtn")?.addEventListener("click", async () => {
+        await window.Cloud.signOut();
+        toast("ออกจากระบบคลาวด์แล้ว");
+        closeModal();
+      });
+      return;
+    }
+
+    let mode = "signin";
+    const renderForm = () => {
+      openModal(`
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">☁️ ${mode === "signin" ? "เข้าสู่ระบบซิงก์ข้อมูล" : "สมัครบัญชีซิงก์ข้อมูลฟรี"}</h3>
+            <p class="card-desc">ใช้อีเมลเดียวกันทั้งในมือถือและคอมพิวเตอร์ ข้อมูลและรูปจะตรงกันอัตโนมัติ (ฟรี 100%)</p>
+          </div>
+          <button class="btn btn-sm" id="closeModalBtn" type="button">ปิด</button>
+        </div>
+        <div class="tabs">
+          <button type="button" class="tab-btn ${mode === "signin" ? "active" : ""}" id="tabSignIn">เข้าสู่ระบบ</button>
+          <button type="button" class="tab-btn ${mode === "signup" ? "active" : ""}" id="tabSignUp">สมัครบัญชีใหม่</button>
+        </div>
+        <form id="cloudAuthForm" class="form-grid">
+          <div class="field field-full">
+            <label>อีเมล *</label>
+            <input name="email" type="email" required placeholder="name@example.com" />
+          </div>
+          <div class="field field-full">
+            <label>รหัสผ่าน (อย่างน้อย 6 ตัวอักษร) *</label>
+            <input name="password" type="password" minlength="6" required placeholder="••••••" />
+          </div>
+          <div id="cloudAuthMsg" class="field-full" style="font-size:12px; color:var(--danger); display:none;"></div>
+          <div class="field-full" style="display:flex; justify-content:flex-end; gap:8px;">
+            <button type="submit" class="btn btn-primary" id="cloudSubmitBtn">
+              ${mode === "signin" ? "เข้าสู่ระบบ" : "สมัครและเริ่มซิงก์เลย"}
+            </button>
+          </div>
+        </form>
+      `);
+
+      document.getElementById("closeModalBtn")?.addEventListener("click", closeModal);
+      document.getElementById("tabSignIn")?.addEventListener("click", () => {
+        mode = "signin";
+        renderForm();
+      });
+      document.getElementById("tabSignUp")?.addEventListener("click", () => {
+        mode = "signup";
+        renderForm();
+      });
+      document.getElementById("cloudAuthForm")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const email = fd.get("email").trim();
+        const password = fd.get("password");
+        const msgEl = document.getElementById("cloudAuthMsg");
+        const submitBtn = document.getElementById("cloudSubmitBtn");
+        msgEl.style.display = "none";
+        submitBtn.disabled = true;
+        submitBtn.textContent = "กำลังดำเนินการ...";
+        try {
+          if (mode === "signin") {
+            await window.Cloud.signIn(email, password);
+            toast("เข้าสู่ระบบสำเร็จ! ซิงก์ข้อมูลเรียบร้อย");
+            closeModal();
+            render();
+          } else {
+            const res = await window.Cloud.signUp(email, password);
+            if (res.needsEmailConfirm) {
+              msgEl.style.display = "block";
+              msgEl.style.color = "var(--success)";
+              msgEl.textContent = "สมัครสำเร็จ! กรุณากดยืนยันในอีเมลของคุณ แล้วกลับมาเข้าสู่ระบบครับ";
+              submitBtn.disabled = false;
+              submitBtn.textContent = "สมัครและเริ่มซิงก์เลย";
+            } else {
+              toast("สมัครและเชื่อมต่อซิงก์ข้อมูลเรียบร้อย!");
+              closeModal();
+              render();
+            }
+          }
+        } catch (err) {
+          msgEl.style.display = "block";
+          msgEl.style.color = "var(--danger)";
+          msgEl.textContent = err.message;
+          submitBtn.disabled = false;
+          submitBtn.textContent = mode === "signin" ? "เข้าสู่ระบบ" : "สมัครและเริ่มซิงก์เลย";
+        }
+      });
+    };
+    renderForm();
+  }
+
   function init() {
     const savedTheme = localStorage.getItem("pctm_theme") || "light";
     document.documentElement.setAttribute("data-theme", savedTheme);
@@ -1557,6 +1673,30 @@
       btn.addEventListener("click", () => navigate(btn.dataset.view));
     });
     document.getElementById("quickPurchaseBtn")?.addEventListener("click", openPurchaseModal);
+    document.getElementById("cloudAuthBtn")?.addEventListener("click", openCloudModal);
+
+    if (window.Cloud) {
+      const cloudBtn = document.getElementById("cloudAuthBtn");
+      window.Cloud.init({
+        onStatus: ({ status, user }) => {
+          if (!cloudBtn) return;
+          if (!user) {
+            cloudBtn.textContent = "☁️ ซิงก์มือถือ/คอม";
+            cloudBtn.classList.remove("btn-success");
+          } else if (status === "syncing") {
+            cloudBtn.textContent = "⏳ กำลังซิงก์...";
+          } else if (status === "error") {
+            cloudBtn.textContent = "⚠️ ซิงก์ไม่สำเร็จ";
+          } else {
+            cloudBtn.textContent = "☁️ ซิงก์แล้ว";
+          }
+        },
+        onRemote: (remoteState) => {
+          Store.replaceStateFromCloud(remoteState);
+          render();
+        },
+      });
+    }
 
     const sidebar = document.getElementById("sidebar");
     const overlay = document.getElementById("sidebarOverlay");
