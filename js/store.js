@@ -106,6 +106,7 @@ window.Store = (() => {
       serial: (payload.serial || "").trim(),
       condition: payload.condition || "มือสองสภาพดี",
       warranty: (payload.warranty || "").trim(),
+      image: payload.image || "",
       status: "AVAILABLE", // AVAILABLE | REPAIR | SOLD | CONSUMED | DISASSEMBLED
       purchaseCost,
       allocatedExtraCost: extraCost,
@@ -150,7 +151,7 @@ window.Store = (() => {
   }
 
   // 2. ASSEMBLY (Consumes available components -> Creates new PC with summed cost)
-  function recordAssembly({ pcName, specs, componentIds, laborCost = 0, expectedSellPrice = 0, date }) {
+  function recordAssembly({ pcName, specs, componentIds, laborCost = 0, expectedSellPrice = 0, image = "", date }) {
     if (!componentIds || componentIds.length === 0) {
       throw new Error("กรุณาเลือกอะไหล่อย่างน้อย 1 ชิ้น");
     }
@@ -195,6 +196,7 @@ window.Store = (() => {
       serial: "",
       condition: "ประกอบใหม่/มือสองคัดสภาพ",
       warranty: "",
+      image: image || "",
       status: "AVAILABLE",
       purchaseCost: partsTotalCost,
       allocatedExtraCost: labor,
@@ -376,6 +378,14 @@ window.Store = (() => {
     const item = state.inventory.find((i) => i.id === itemId);
     if (!item || (item.status !== "AVAILABLE" && item.status !== "REPAIR")) return null;
     item.status = item.status === "REPAIR" ? "AVAILABLE" : "REPAIR";
+    save();
+    return item;
+  }
+
+  function updateItemImage(itemId, imageDataUrl) {
+    const item = state.inventory.find((i) => i.id === itemId);
+    if (!item) return null;
+    item.image = imageDataUrl || "";
     save();
     return item;
   }
@@ -673,6 +683,7 @@ window.Store = (() => {
     recordDisassembly,
     recordRepairOrUpgrade,
     toggleRepairStatus,
+    updateItemImage,
     recordSale,
     reverseSale,
     recordExpense,
