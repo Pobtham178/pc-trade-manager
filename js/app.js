@@ -533,6 +533,7 @@
     );
     const availableItems = state.inventory.filter((i) => i.status === "AVAILABLE");
     const isEmpty = state.inventory.length === 0 && state.sales.length === 0;
+    const cloudUser = window.Cloud?.getUser();
 
     return `
       <div class="page-header">
@@ -554,6 +555,20 @@
             .join("")}
         </div>
       </div>
+
+      ${
+        !cloudUser
+          ? `<div class="card" style="border-color:var(--warning); background:var(--warning-soft);">
+              <div class="card-header" style="margin-bottom:0;">
+                <div>
+                  <h3 class="card-title">☁️ ยังไม่ได้เชื่อมต่อซิงก์ระหว่างมือถือและคอม</h3>
+                  <p class="card-desc" style="color:var(--text);">กดปุ่มด้านขวาเพื่อสมัคร/เข้าสู่ระบบฟรี ด้วยอีเมลเดียวกันทั้ง 2 เครื่อง ข้อมูลและรูปจะซิงก์หากันอัตโนมัติ</p>
+                </div>
+                <button class="btn btn-primary btn-sm" id="dashCloudLoginBtn" type="button">☁️ เข้าสู่ระบบ / สมัครฟรี</button>
+              </div>
+            </div>`
+          : ""
+      }
 
       ${
         isEmpty
@@ -644,6 +659,7 @@
       toast("โหลดข้อมูลตัวอย่างแล้ว ลองกดเพิ่มรูปบนการ์ดสินค้าได้เลย!");
       render();
     });
+    document.getElementById("dashCloudLoginBtn")?.addEventListener("click", openCloudModal);
     document.getElementById("qaAddPurchase")?.addEventListener("click", openPurchaseModal);
     document.getElementById("qaGoSales")?.addEventListener("click", () => navigate("sales"));
     document.getElementById("qaGoCalc")?.addEventListener("click", () => navigate("calculator"));
