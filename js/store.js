@@ -399,6 +399,79 @@ window.Store = (() => {
     return item;
   }
 
+  function updateItem(itemId, updates) {
+    const item = state.inventory.find((i) => i.id === itemId);
+    if (!item) throw new Error("ไม่พบสินค้านี้");
+    if (updates.name !== undefined) item.name = String(updates.name).trim();
+    if (updates.category !== undefined) item.category = updates.category;
+    if (updates.specs !== undefined) item.specs = String(updates.specs).trim();
+    if (updates.serial !== undefined) item.serial = String(updates.serial).trim();
+    if (updates.condition !== undefined) item.condition = String(updates.condition).trim();
+    if (updates.warranty !== undefined) item.warranty = String(updates.warranty).trim();
+    if (updates.supplier !== undefined) item.supplier = String(updates.supplier).trim();
+    if (updates.purchaseDate !== undefined) item.purchaseDate = updates.purchaseDate;
+    if (updates.purchaseCost !== undefined) item.purchaseCost = Money.roundMoney(updates.purchaseCost);
+    if (updates.allocatedExtraCost !== undefined) item.allocatedExtraCost = Money.roundMoney(updates.allocatedExtraCost);
+    if (updates.expectedSellPrice !== undefined) item.expectedSellPrice = Money.roundMoney(updates.expectedSellPrice);
+    if (updates.image !== undefined) item.image = updates.image;
+
+    // Keep linked purchase record in sync if present
+    if (item.sourcePurchaseId) {
+      const pur = state.purchases.find((p) => p.id === item.sourcePurchaseId);
+      if (pur) {
+        pur.itemName = item.name;
+        pur.category = item.category;
+        pur.supplier = item.supplier || "ทั่วไป";
+        pur.date = item.purchaseDate;
+        pur.purchaseCost = item.purchaseCost;
+        pur.extraCost = item.allocatedExtraCost;
+        pur.totalCost = Money.add(item.purchaseCost, item.allocatedExtraCost);
+      }
+    }
+
+    save();
+    return item;
+  }
+
+  function deleteItem(itemId) {
+    const item = state.inventory.find((i) => i.id === itemId);
+    if (!item) throw new Error("ไม่พบสินค้านี้");
+    if (item.status === "SOLD") {
+      throw new Error("สินค้านี้ขายออกไปแล้ว กรุณากดยกเลิกการขายในหน้าการขายก่อนจึงจะลบได้");
+    }
+    state.inventory = state.inventory.filter((i) => i.id !== itemId);
+    if (item.sourcePurchaseId) {
+      state.purchases = state.purchases.filter((p) => p.id !== item.sourcePurchaseId);
+    }
+    state.repairs = state.repairs.filter((r) => r.itemId !== itemId);
+    state.movements = state.movements.filter((m) => m.itemId !== itemId);
+    save();
+    return true;
+  }
+
+  function deleteRepair(repairId) {
+    const rec = state.repairs.find((r) => r.id === repairId);
+    if (!rec) return false;
+    const item = state.inventory.find((i) => i.id === rec.itemId);
+    if (item) {
+      if (rec.kind === "UPGRADE") {
+        item.upgradeCost = Math.max(0, Money.sub(item.upgradeCost || 0, rec.cost));
+      } else {
+        item.repairCost = Math.max(0, Money.sub(item.repairCost || 0, rec.cost));
+      }
+    }
+    state.repairs = state.repairs.filter((r) => r.id !== repairId);
+    state.movements = state.movements.filter((m) => m.refId !== repairId);
+    save();
+    return true;
+  }
+
+  function deleteExpense(expenseId) {
+    state.expenses = state.expenses.filter((e) => e.id !== expenseId);
+    save();
+    return true;
+  }
+
   // 5. SALE (Deducts stock, recognizes COGS & Gross Profit)
   function recordSale({ itemId, customer, sellingPrice, discount = 0, sellFees = 0, paymentMethod, warranty, date, note }) {
     const item = state.inventory.find((i) => i.id === itemId && i.status === "AVAILABLE");
@@ -692,11 +765,15 @@ window.Store = (() => {
     recordAssembly,
     recordDisassembly,
     recordRepairOrUpgrade,
+    deleteRepair,
     toggleRepairStatus,
     updateItemImage,
+    updateItem,
+    deleteItem,
     recordSale,
     reverseSale,
     recordExpense,
+    deleteExpense,
     addMarketListing,
     deleteMarketListing,
     saveDeal,
